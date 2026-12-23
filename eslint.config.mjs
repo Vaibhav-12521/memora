@@ -10,6 +10,7 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
+    "photo-sorter/**", // third-party Python tool, not part of the app
     "build/**",
     "next-env.d.ts",
   ]),
