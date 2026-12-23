@@ -30,9 +30,12 @@ for poly in polys:
     ring = [proj(*p[:2]) for p in poly[0]]
     xs=[p[0] for p in ring]; ys=[p[1] for p in ring]
     size = max(max(xs)-min(xs), max(ys)-min(ys))
-    if size < 2.5: continue  # drop specks; keeps Andaman, Nicobar, Lakshadweep groups' larger islands
-    s = dp(ring, 0.9)
-    if len(s) >= 4: rings.append(s)
+    if size < 0.3: continue  # drop sub-pixel specks only (Lakshadweep islands are ~1–2 units)
+    # a closed ring has identical ends: split at the point farthest from the start, simplify both halves
+    far = max(range(len(ring)), key=lambda j: math.hypot(ring[j][0]-ring[0][0], ring[j][1]-ring[0][1]))
+    s = dp(ring[:far+1], 0.9)[:-1] + dp(ring[far:], 0.9)
+    if len(s) < 4: s = ring[:: max(1, len(ring) // 6)] + [ring[0]]  # tiny island: keep a few points
+    rings.append(s)
 paths = []
 for r in rings:
     d = "M" + "L".join(f"{x:.1f},{y:.1f}" for x,y in r) + "Z"

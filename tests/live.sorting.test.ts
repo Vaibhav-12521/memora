@@ -106,7 +106,7 @@ describe.skipIf(!live)("previews + sorting (LIVE: Supabase + storage)", () => {
     const burst = await upload("IMG_0003.JPG", "image/jpeg", { cameraMake: "Apple", phash: "f0f0f0f0f0f0f0f1" }, randomBytes(1024));
     const clip = await upload("VID_0001.MOV", "video/quicktime");
 
-    const result = await sortAlbum(user, albumId);
+    const result = await sortAlbum(user, userId, albumId);
     const byId = new Map(result.files.map((f) => [f.id, f]));
     expect(byId.get(shot)?.key).toBe("screenshots");
     expect(byId.get(selfie)?.key).toBe("selfies");
@@ -117,7 +117,7 @@ describe.skipIf(!live)("previews + sorting (LIVE: Supabase + storage)", () => {
     // a hand-made choice survives the next sort
     await moveMedia(user, [burst], "travel");
     await clearDuplicate(user, [burst]);
-    const again = await sortAlbum(user, albumId);
+    const again = await sortAlbum(user, userId, albumId);
     expect(again.files.find((f) => f.id === burst)).toMatchObject({ key: "travel", manual: true });
     expect(again.keptManual).toBe(1);
 
@@ -132,7 +132,7 @@ describe.skipIf(!live)("previews + sorting (LIVE: Supabase + storage)", () => {
     const stranger = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
       auth: { persistSession: false },
     });
-    await expect(sortAlbum(stranger, albumId)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(sortAlbum(stranger, randomUUID(), albumId)).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect(await moveMedia(stranger, [randomUUID()], null)).toBe(0);
   }, 30_000);
 });

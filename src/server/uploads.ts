@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStorage, originalObjectKey, StorageError, verifyObject } from "@/server/storage";
 import type { MultipartUploadRef, StorageProvider } from "@/server/storage";
+import { isMissingSchema } from "@/server/sorting";
 
 /** Files up to this size go up in one signed PUT; bigger ones use multipart. */
 const SINGLE_PUT_MAX = 64 * 1024 * 1024;
@@ -55,6 +56,22 @@ interface JobRow {
   status: string;
 }
 
+/** The album's creator, or anyone on the trip it belongs to (mirrors public.can_use_album). */
+export async function canUseAlbum(userId: string, albumId: string): Promise<boolean> {
+  const db = createAdminClient();
+  const { data: album } = await db.from("albums").select("owner_id, trip_id").eq("id", albumId).maybeSingle();
+  if (!album) return false;
+  if (album.owner_id === userId) return true;
+  if (!album.trip_id) return false;
+  const { data: member } = await db
+    .from("trip_members")
+    .select("user_id")
+    .eq("trip_id", album.trip_id)
+    .eq("user_id", userId)
+    .maybeSingle();
+  return Boolean(member);
+}
+
 /** Overridable for tests; production uses the defaults. */
 export interface UploadTuning {
   singlePutMax?: number;
@@ -73,14 +90,12 @@ export async function startUpload(userId: string, input: StartUploadInput, tunin
   const db = createAdminClient();
   const { router, registry } = getStorage();
 
-  const { data: album } = await db.from("albums").select("id").eq("id", input.albumId).eq("owner_id", userId).maybeSingle();
-  if (!album) throw new StorageError("INVALID", "Album not found");
+  if (!(await canUseAlbum(userId, input.albumId))) throw new StorageError("INVALID", "Album not found");
 
-  // Same bytes already in this album → nothing to upload.
+  // Same bytes already in this album (from anyone on the trip) → nothing to upload.
   const { data: dup } = await db
     .from("media")
     .select("id")
-    .eq("owner_id", userId)
     .eq("album_id", input.albumId)
     .eq("sha256", input.sha256)
     .eq("status", "ready")
@@ -112,7 +127,20 @@ export async function startUpload(userId: string, input: StartUploadInput, tunin
   decision.selected = providerId;
   const provider = registry.get(providerId);
 
-  const { data: media, error: mediaErr } = await db
+  const base = {
+    owner_id: userId,
+    album_id: input.albumId,
+    original_filename: input.filename,
+    mime_type: input.mimeType,
+    size_bytes: input.sizeBytes,
+    sha256: input.sha256,
+    taken_at: input.takenAt ?? null,
+    width: input.details?.width ?? null,
+    height: input.details?.height ?? null,
+    duration_ms: input.details?.durationMs ?? null,
+    status: "uploading",
+  };
+  let { data: media, error: mediaErr } = await db
     .from("media")
     .insert({
       owner_id: userId,
@@ -135,6 +163,10 @@ export async function startUpload(userId: string, input: StartUploadInput, tunin
     })
     .select("id")
     .single();
+  if (mediaErr && isMissingSchema(mediaErr)) {
+    // database not updated yet: keep the upload, skip the extra details
+    ({ data: media, error: mediaErr } = await db.from("media").insert(base).select("id").single());
+  }
   if (mediaErr || !media) throw new Error(`could not create media: ${mediaErr?.message}`);
 
   const key = originalObjectKey(userId, media.id, input.filename);

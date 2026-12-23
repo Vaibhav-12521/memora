@@ -7,11 +7,13 @@ import { isStorageError } from "@/server/storage";
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
-async function run<T>(fn: (supabase: Awaited<ReturnType<typeof getUser>>["supabase"]) => Promise<T>): Promise<Result<T>> {
+async function run<T>(
+  fn: (supabase: Awaited<ReturnType<typeof getUser>>["supabase"], userId: string) => Promise<T>,
+): Promise<Result<T>> {
   const { supabase, user } = await getUser();
   if (!user) return { ok: false, error: "Sign in first" };
   try {
-    return { ok: true, value: await fn(supabase) };
+    return { ok: true, value: await fn(supabase, user.id) };
   } catch (err) {
     if (err instanceof z.ZodError) return { ok: false, error: "Invalid request" };
     if (isStorageError(err)) return { ok: false, error: err.message };
@@ -24,7 +26,7 @@ const ids = z.array(z.uuid()).min(1).max(1000);
 const folderKey = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/).nullable();
 
 export async function sortAlbumAction(albumId: string): Promise<Result<SortResult>> {
-  return run((supabase) => sortAlbum(supabase, z.uuid().parse(albumId)));
+  return run((supabase, userId) => sortAlbum(supabase, userId, z.uuid().parse(albumId)));
 }
 
 export async function moveAction(mediaIds: string[], key: string | null): Promise<Result<number>> {

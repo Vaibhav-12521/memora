@@ -61,7 +61,8 @@ export function InkArt(props: Props) {
         last = now;
         paint(t, elapsed);
       }
-      if ((t < 1 || loop) && visible) raf = requestAnimationFrame(frame);
+      // always finish drawing in; only the gentle loop pauses while off-screen
+      if (t < 1 || (loop && visible)) raf = requestAnimationFrame(frame);
     };
     const start = () => {
       cancelAnimationFrame(raf);

@@ -46,22 +46,33 @@ interface MediaSortRow {
   sort_source: string | null;
 }
 
+/** True when the sorting migration hasn't been applied to this database yet. */
+export function isMissingSchema(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  return ["PGRST204", "PGRST205", "42P01", "42703"].includes(error.code ?? "") || /schema cache|does not exist/i.test(error.message ?? "");
+}
+
 export async function loadCategories(supabase: SupabaseClient): Promise<Category[]> {
   const { data, error } = await supabase.from("categories").select("key, kind, label, emoji, rule, position").order("position");
+  if (isMissingSchema(error)) return [];
   if (error) throw new Error(error.message);
   return (data ?? []) as Category[];
 }
 
 export async function sortAlbum(
   supabase: SupabaseClient,
+  userId: string,
   albumId: string,
   classifier: Classifier = rulesClassifier,
 ): Promise<SortResult> {
   const { data: album } = await supabase.from("albums").select("id").eq("id", albumId).maybeSingle();
   if (!album) throw new StorageError("NOT_FOUND", "Album not found");
+  const probe = await supabase.from("categories").select("key").limit(1);
+  if (isMissingSchema(probe.error)) throw new StorageError("UNSUPPORTED", "Sorting needs the latest database update first");
 
   const [{ data, error }, categories] = await Promise.all([
-    supabase.from("media").select(MEDIA_COLUMNS).eq("album_id", albumId).eq("status", "ready").order("created_at"),
+    // In a shared album each person sorts their own photos into their own folders.
+    supabase.from("media").select(MEDIA_COLUMNS).eq("album_id", albumId).eq("owner_id", userId).eq("status", "ready").order("created_at"),
     loadCategories(supabase),
   ]);
   if (error) throw new Error(error.message);

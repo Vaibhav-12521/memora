@@ -59,3 +59,11 @@ The server checks they are JPEGs within size limits, stores them next to the ori
 - **Not yet tested in a real browser:**
   - HEIC decoding, video first-frame previews and EXIF reading.
   - The sort animation with real photos.
+
+## Map of India (home page)
+
+The outline comes from Natural Earth 1:10m Admin 0 Countries, **India point of view** (`ne_10m_admin_0_countries_ind`, public domain). That version shows India's boundaries as India officially recognises them: all of Jammu & Kashmir and Ladakh, including Aksai Chin, and Arunachal Pradesh. It also includes the Andaman & Nicobar and Lakshadweep islands.
+
+`scripts/extract_india.py` simplifies the outline, projects it and writes `src/lib/geo/india.ts`. The map is plain SVG, so it needs no map service or key.
+
+Signed-in people also see amber dots where their own photos were taken. The dots come from the GPS in their photos, grouped into roughly 50 km cells, and are read under their own row-level security. Nobody else sees them.

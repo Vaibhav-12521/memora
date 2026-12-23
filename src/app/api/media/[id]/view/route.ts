@@ -14,14 +14,16 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/media/[i
 
   const { data: media } = await supabase
     .from("media")
-    .select("owner_id, status, thumb_provider_id, display_provider_id, media_replicas(provider_id, object_key, verified_at)")
+    .select("owner_id, status, media_replicas(provider_id, object_key, verified_at)")
     .eq("id", id)
     .maybeSingle();
   if (!media || media.status !== "ready") return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   let replicas;
   if (v === "thumb" || v === "display") {
-    const providerId = v === "thumb" ? media.thumb_provider_id : media.display_provider_id;
+    const column = v === "thumb" ? "thumb_provider_id" : "display_provider_id";
+    const { data: preview } = await supabase.from("media").select(column).eq("id", id).maybeSingle();
+    const providerId = (preview as Record<string, string | null> | null)?.[column];
     if (!providerId) return NextResponse.json({ error: "No preview" }, { status: 404 });
     replicas = [{ providerId, key: previewObjectKey(media.owner_id, id, v), verified: true }];
   } else {

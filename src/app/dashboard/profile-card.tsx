@@ -144,3 +144,24 @@ function Stat({ label, value }: { label: string; value: number | string }) {
     </div>
   );
 }
+
+export function FriendCard({ friend }: { friend: { id: string; name: string; artStyle: ArtStyle; trips: number; photos: number } }) {
+  return (
+    <li className="flex overflow-hidden rounded-xl border border-stone-800 bg-stone-900/40">
+      <InkArt
+        variant="portrait"
+        style={friend.artStyle}
+        seedKey={friend.id}
+        initial={(friend.name.trim()[0] ?? "?").toUpperCase()}
+        label={`${friend.name}'s card artwork`}
+        className="block h-24 w-28 shrink-0"
+      />
+      <div className="min-w-0 p-4">
+        <p className="truncate font-serif text-xl text-stone-50">{friend.name}</p>
+        <p className="mt-1 text-sm text-stone-500">
+          {friend.trips} {friend.trips === 1 ? "trip" : "trips"} together · {friend.photos} {friend.photos === 1 ? "file" : "files"} shared
+        </p>
+      </div>
+    </li>
+  );
+}

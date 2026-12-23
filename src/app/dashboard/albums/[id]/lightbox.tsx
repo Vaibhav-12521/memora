@@ -14,6 +14,7 @@ export function Lightbox({
   onMove,
   onNotDuplicate,
   pending,
+  sortingReady,
 }: {
   media: ViewMedia[];
   index: number;
@@ -23,6 +24,7 @@ export function Lightbox({
   onMove: (id: string, key: string | null) => void;
   onNotDuplicate: (id: string) => void;
   pending: boolean;
+  sortingReady: boolean;
 }) {
   const m = media[index];
   const keeper = m.duplicateOf ? media.find((x) => x.id === m.duplicateOf) : null;
@@ -53,7 +55,12 @@ export function Lightbox({
           : null;
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={m.filename} className="fixed inset-0 z-40 flex bg-stone-950/95 backdrop-blur-sm">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={m.filename}
+      className="fixed inset-0 z-40 flex bg-stone-950/95 backdrop-blur-sm"
+    >
       <div className="relative flex min-w-0 flex-1 items-center justify-center p-4 sm:p-10" onClick={onClose}>
         <div className="flex h-full w-full items-center justify-center" onClick={(e) => e.stopPropagation()}>
           {m.viewable === "video" ? (
@@ -103,28 +110,44 @@ export function Lightbox({
           </button>
         </div>
 
-        <div>
-          <p className="text-xs uppercase tracking-widest text-stone-500">Folder</p>
-          <div className="mt-2">
-            <FolderSelect
-              categories={categories}
-              value={m.category}
-              kind={m.isVideo ? "video" : "photo"}
-              onPick={(key) => onMove(m.id, key)}
-              disabled={pending}
-              placeholder="Move to"
-            />
+        {!m.mine && <p className="text-sm text-stone-400">Added by {m.addedBy}</p>}
+        {sortingReady && m.mine && (
+          <div>
+            <p className="text-xs uppercase tracking-widest text-stone-500">Folder</p>
+            <div className="mt-2">
+              <FolderSelect
+                categories={categories}
+                value={m.category}
+                kind={m.isVideo ? "video" : "photo"}
+                onPick={(key) => onMove(m.id, key)}
+                disabled={pending}
+                placeholder="Move to"
+              />
+            </div>
+            {m.reason && <p className="mt-2 text-xs text-stone-500">{m.source === "manual" ? "Moved by you" : m.reason}</p>}
           </div>
-          {m.reason && <p className="mt-2 text-xs text-stone-500">{m.source === "manual" ? "Moved by you" : m.reason}</p>}
-        </div>
+        )}
 
-        {m.duplicateOf && (
+        {m.mine && m.duplicateOf && (
           <div className="rounded-md border border-amber-300/30 bg-amber-300/5 p-3">
             <p className="text-amber-200">{m.duplicateKind === "exact" ? "Identical copy" : "Looks like a copy"}</p>
             <p className="mt-1 text-xs text-stone-400">
-              of {keeper ? <button className="underline" onClick={() => onIndex(media.indexOf(keeper))}>{keeper.filename}</button> : "another file"}, which is kept. Nothing was deleted.
+              of{" "}
+              {keeper ? (
+                <button className="underline" onClick={() => onIndex(media.indexOf(keeper))}>
+                  {keeper.filename}
+                </button>
+              ) : (
+                "another file"
+              )}
+              , which is kept. Nothing was deleted.
             </p>
-            <button type="button" onClick={() => onNotDuplicate(m.id)} disabled={pending} className="mt-2 text-xs text-stone-200 underline">
+            <button
+              type="button"
+              onClick={() => onNotDuplicate(m.id)}
+              disabled={pending}
+              className="mt-2 text-xs text-stone-200 underline"
+            >
               Not a duplicate
             </button>
           </div>

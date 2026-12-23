@@ -20,7 +20,13 @@ export async function savePreview(userId: string, mediaId: string, variant: Prev
   if (!isJpeg(body)) throw new StorageError("INVALID", "Preview must be a JPEG");
 
   const db = createAdminClient();
-  const { data: media } = await db.from("media").select("id, status").eq("id", mediaId).eq("owner_id", userId).maybeSingle();
+  // selecting a preview column also confirms the database has been updated for previews
+  const { data: media } = await db
+    .from("media")
+    .select("id, status, thumb_provider_id")
+    .eq("id", mediaId)
+    .eq("owner_id", userId)
+    .maybeSingle();
   if (!media || media.status !== "ready") throw new StorageError("NOT_FOUND", "Media not found");
 
   const key = previewObjectKey(userId, mediaId, variant);
